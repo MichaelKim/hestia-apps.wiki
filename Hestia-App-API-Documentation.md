@@ -1,16 +1,16 @@
 Hestia provides a easy way for developers to create multi-user apps. To help, various functionality are provided through the `app` object.
 
-## Client
+The app's API's `on` and `emit` functions are based off of Socket.io's implementation of them. Except for some minor differences, you can expect them to work the same as well.
 
-The client executes the app on an iframe, separating it from the rest of Hestia. It has access to the iframe's DOM, and several functions to communicate with the server.
+# Client
+
+The client executes the app on an iframe, separating it from the rest of Hestia. The app has access to the iframe's DOM, and several functions to communicate with the server.
 
 ### DOM
 
 Like regular JavaScript, the DOM is available through `document` and can be interacted with for each app, e.g. `document.getElementById`.
 
 ### API
-
-The app API's `on` and `emit` functions are based off of Socket.io's implementation of them. For the most part, you can expect them to work the same as well.
 
 `app.emit(eventName, [...args])`
 - `eventName` (String)
@@ -33,7 +33,7 @@ Adds an event handler with the specified name. When the server emits a matching 
     });
     app.on("data", function(a, b, c) {
         // ...
-    })
+    });
 
 `app.names()`
 - Returns [ (String) ]
@@ -56,7 +56,7 @@ Runs when a player leaves the app, and passes the player's name as a parameter.
 
     app.left = function(name) {
         console.log("Goodbye " + name);
-    }
+    };
 
 `app.onload = function(data) { ... }`
 - `data`
@@ -67,7 +67,7 @@ It is not necessary to provide the list of player names as `app.names()` will au
 
     app.onload = function(data) {
         console.log(data); // {'foo': 'hello'}
-    }
+    };
 
     // server:
     // app.onload = function() {
@@ -83,34 +83,34 @@ These values and events are reserved and should not be used.
 - `app.on("_connected")`: server response on load, provides names
 
 
-## Server
+# Server
 
 ### API
 
-`app.emit(socket, eventName, [...args])`
-- `socket` (Socket)
+`app.emit(id, eventName, [...args])`
+- `id` (String)
 - `eventName` (String)
 
-Sends an event with the specified name to the socket. Additional parameters can be added.
+Sends an event with the specified name to the socket with the corresponding id. Additional parameters can be added.
 
-    app.emit(socket, "foo");
-    app.emit(socket, "hello", "world");
-    app.emit(socket, "bar", 1, 2, [3], {4: '5'});
+    app.emit(id, "foo");
+    app.emit(id, "hello", "world");
+    app.emit(id, "bar", 1, 2, [3], {4: '5'});
 
-`app.on(eventName, function(socket, [...args]){ ... })`
+`app.on(eventName, function(id, [...args]){ ... })`
 - `eventName` (String)
-- `socket` (Socket)
+- `id` (String)
 - `args`
 
-Adds an event handler with the specified name. When a client emits a matching event, the callback will be run with the client's `socket` and any additional data.
+Adds an event handler with the specified name. When a client emits a matching event, the callback will be run with the client's socket `id` and any additional data.
 
-    app.on("foo", function(socket, bar) {
+    app.on("foo", function(id, bar) {
         console.log(bar);
-        app.emit(socket, "bar"); // can send event back to client
+        app.emit(id, "bar"); // can send event back to client
     });
     app.on("data", function(socket, a, b, c) {
         // ...
-    })
+    });
 
 `app.emitAll(eventName, [...args] )`
 - `eventName` (String)
@@ -119,11 +119,31 @@ Sends an event with the specified name to all clients in the app. Additional par
 
 `app.onload = function() { ... }`
 
+Runs when the server app is loaded.
+
+Note: Any code inside the server app will most likely be run before a client connects. For now, the `onload` function provides a simple way to organize initializing code.
+
+    module.exports = function(app) {
+        app.onload = function() {
+            console.log('loaded!');
+        };
+        // ...
+    };
+    
+    // vs
+
+    module.exports = function(app) {
+        console.log('loaded!');
+        // ...
+    };
+
+`app.connect = function() { ... }`
+
 Runs when a client is connecting to the app. Any returned value will be sent to the client.
 
 It is not necessary to send a list of player names as it will be automatically done.
 
-    app.onload = function() {
+    app.connect = function() {
         return {
             'a': 'foo',
             'b': 'bar'
@@ -134,19 +154,18 @@ It is not necessary to send a list of player names as it will be automatically d
     // app.onload = function(obj) {
     //     console.log(obj) // {'a': 'foo', 'b': 'bar'}
     //     // ...
-    // }
+    // };
 
-`app.players = {socketId: {name: playerName, socket: playerSocket, role: playerRole}, ...}`
+`app.players = {socketId: {name: playerName, role: playerRole}, ...}`
 - `socketId` (String)
 - `playerName` (String)
-- `playerSocket` (Socket)
 - `playerRole` (Number)
 
-An object that contains each client's name, socket, and role.
+An object that contains each client's name and role.
 
     // Get client info on event
-    app.on("event", function(socket) {
-        var player = app.players[socket.id];
+    app.on("event", function(id) {
+        var player = app.players[id];
         // ...
     });
 
